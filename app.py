@@ -22,53 +22,30 @@ st.set_page_config(
 # =========================
 st.markdown("""
 <style>
-    /* Główne tło i typografia */
+    :root {
+        --bg-main: #0b1120;
+        --bg-card: #162033;
+        --bg-input: #1e293b;
+        --border-subtle: #3b4d6b;
+        --text-primary: #f8fafc;
+        --text-secondary: #cbd5e1;
+        --accent: #38bdf8;
+    }
+
+    /* Baza */
+    .stApp,
+    .stApp [data-testid="stMarkdownContainer"],
+    .stApp [data-testid="stMarkdownContainer"] * {
+        color: var(--text-primary);
+    }
     .stApp {
         background: linear-gradient(135deg, #0b1120 0%, #0f172a 100%);
-        color: #f8fafc;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    }
-
-    /* Sidebar */
-    [data-testid="stSidebar"] {
-        background-color: #0f172a;
-        border-right: 1px solid #1e293b;
-    }
-    [data-testid="stSidebar"] .stRadio label {
-        color: #e2e8f0 !important;
-        font-weight: 500;
-        padding: 4px 0;
-    }
-
-    /* Karty metryk (KPI) */
-    div[data-testid="stMetric"] {
-        background: #1e293b;
-        border: 1px solid #334155;
-        border-radius: 14px;
-        padding: 18px 20px;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
-        transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-    div[data-testid="stMetric"]:hover {
-        transform: translateY(-2px);
-        border-color: #38bdf8;
-    }
-    div[data-testid="stMetric"] label {
-        color: #94a3b8 !important;
-        font-size: 0.9rem !important;
-        font-weight: 600 !important;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-    div[data-testid="stMetric"] [data-testid="stMetricValue"] {
-        color: #f8fafc !important;
-        font-size: 2rem !important;
-        font-weight: 700 !important;
     }
 
     /* Nagłówki */
     h1 {
-        color: #f8fafc !important;
+        color: #ffffff !important;
         font-weight: 800 !important;
         letter-spacing: -0.5px;
     }
@@ -76,40 +53,185 @@ st.markdown("""
         color: #38bdf8 !important;
         font-weight: 700 !important;
     }
-    p, span, label {
-        color: #e2e8f0;
+
+    /* Captiony, opisy, etykiety pomocnicze */
+    [data-testid="stCaptionContainer"],
+    [data-testid="stCaptionContainer"] *,
+    .stTextInput label,
+    .stNumberInput label,
+    .stTextArea label,
+    .stSelectbox label,
+    .stMultiSelect label,
+    .stRadio label,
+    .stSlider label,
+    [data-testid="stWidgetLabel"] p {
+        color: var(--text-secondary) !important;
+        font-weight: 600 !important;
     }
 
-    /* Przyciski */
-    .stButton > button, .stDownloadButton > button {
-        background-color: #0284c7;
+    /* Sidebar */
+    [data-testid="stSidebar"] {
+        background-color: #0d1526 !important;
+        border-right: 1px solid var(--border-subtle) !important;
+    }
+    [data-testid="stSidebar"] * {
+        color: var(--text-primary) !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {
+        color: #94a3b8 !important;
+    }
+    [data-testid="stSidebar"] .stRadio label {
+        font-weight: 500 !important;
+        padding: 4px 0;
+    }
+
+    /* Karty metryk (KPI) + delta */
+    div[data-testid="stMetric"] {
+        background: var(--bg-card) !important;
+        border: 1px solid var(--border-subtle) !important;
+        border-radius: 14px !important;
+        padding: 18px 20px !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.35);
+        transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    div[data-testid="stMetric"]:hover {
+        transform: translateY(-2px);
+        border-color: var(--accent) !important;
+    }
+    div[data-testid="stMetric"] [data-testid="stMetricLabel"] * {
+        color: #cbd5e1 !important;
+        font-size: 0.85rem !important;
+        font-weight: 700 !important;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    div[data-testid="stMetric"] [data-testid="stMetricValue"] {
         color: #ffffff !important;
-        border: 1px solid #38bdf8;
-        border-radius: 8px;
-        font-weight: 600;
-        padding: 0.5rem 1rem;
-        transition: all 0.2s ease;
+        font-size: 2rem !important;
+        font-weight: 700 !important;
     }
-    .stButton > button:hover, .stDownloadButton > button:hover {
-        background-color: #0369a1;
-        border-color: #7dd3fc;
-        box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+    div[data-testid="stMetricDelta"] svg {
+        fill: currentColor !important;
     }
 
-    /* Inputy i selecty */
-    .stTextInput input, .stNumberInput input, .stTextArea textarea, div[data-baseweb="select"] > div {
-        background-color: #1e293b !important;
-        color: #f8fafc !important;
-        border: 1px solid #475569 !important;
+    /* Inputy, textarea, number_input */
+    input, textarea {
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+    }
+    input::placeholder, textarea::placeholder {
+        color: #94a3b8 !important;
+        -webkit-text-fill-color: #94a3b8 !important;
+        opacity: 1 !important;
+    }
+    .stTextInput input,
+    .stNumberInput input,
+    .stTextArea textarea {
+        background-color: var(--bg-input) !important;
+        border: 1px solid var(--border-subtle) !important;
         border-radius: 8px !important;
+    }
+    [data-testid="stNumberInput"] button {
+        color: #ffffff !important;
+        background-color: #27354d !important;
+        border-color: var(--border-subtle) !important;
+    }
+
+    /* Selectbox / Dropdown (BaseWeb) */
+    div[data-baseweb="select"] > div {
+        background-color: var(--bg-input) !important;
+        border-color: var(--border-subtle) !important;
+        border-radius: 8px !important;
+        color: #ffffff !important;
+    }
+    div[data-baseweb="select"] span {
+        color: #ffffff !important;
+    }
+    ul[role="listbox"],
+    div[data-baseweb="popover"] li {
+        background-color: #162033 !important;
+        color: #f8fafc !important;
+    }
+    div[data-baseweb="popover"] li:hover {
+        background-color: #253856 !important;
+    }
+
+    /* File uploader */
+    [data-testid="stFileUploaderDropzone"] {
+        background-color: var(--bg-input) !important;
+        border: 1px dashed #60a5fa !important;
+        border-radius: 10px !important;
+    }
+    [data-testid="stFileUploaderDropzone"] * {
+        color: #e2e8f0 !important;
+    }
+
+    /* Taby */
+    button[data-baseweb="tab"] {
+        color: #cbd5e1 !important;
+        font-weight: 600 !important;
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        color: var(--accent) !important;
     }
 
     /* Kontenery z obramowaniem (karty) */
     [data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: rgba(30, 41, 59, 0.5);
-        border: 1px solid #334155;
+        background-color: rgba(22, 32, 51, 0.72);
+        border: 1px solid var(--border-subtle);
         border-radius: 14px;
         padding: 10px;
+    }
+
+    /* Dataframe & Data Editor */
+    [data-testid="stDataFrame"],
+    [data-testid="stDataEditor"] {
+        border: 1px solid var(--border-subtle) !important;
+        border-radius: 12px !important;
+        overflow: hidden;
+    }
+    [data-testid="stDataFrame"] [role="columnheader"],
+    [data-testid="stDataEditor"] [role="columnheader"] {
+        background-color: #1e293b !important;
+        color: #f8fafc !important;
+        font-weight: 700 !important;
+    }
+
+    /* Alerty / info / warning / error / success */
+    [data-testid="stAlert"] {
+        background-color: #162033 !important;
+        border: 1px solid var(--border-subtle) !important;
+        border-radius: 10px !important;
+    }
+    [data-testid="stAlert"] * {
+        color: #f8fafc !important;
+        font-weight: 600 !important;
+    }
+
+    /* Przyciski */
+    .stButton > button,
+    .stDownloadButton > button,
+    .stFormSubmitButton > button {
+        background-color: #0284c7 !important;
+        color: #ffffff !important;
+        border: 1px solid #7dd3fc !important;
+        border-radius: 8px !important;
+        font-weight: 700 !important;
+        padding: 0.5rem 1rem !important;
+        transition: all 0.2s ease;
+    }
+    .stButton > button:hover,
+    .stDownloadButton > button:hover,
+    .stFormSubmitButton > button:hover {
+        background-color: #0369a1 !important;
+        border-color: #bae6fd !important;
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+    }
+    .stButton > button:disabled {
+        background-color: #1e293b !important;
+        color: #94a3b8 !important;
+        border-color: #334155 !important;
+        box-shadow: none !important;
     }
 
     /* Divider */
@@ -195,7 +317,7 @@ def analiza_abc(df_in):
     if total == 0:
         d["Udział %"] = 0.0
         d["Skumulowany %"] = 0.0
-        d["Klasa ABC"] = "C"
+        d["Klasa ABC"] = "C (Końcówka)"
         return d
     d["Udział %"] = (d["liczba"] / total) * 100
     d["Skumulowany %"] = d["Udział %"].cumsum()
@@ -223,7 +345,7 @@ def generuj_excel(df):
 def styl_wykresu(fig):
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(15, 23, 42, 0.6)",
+        plot_bgcolor="rgba(15, 23, 42, 0.65)",
         font=dict(color="#f8fafc", size=12),
         xaxis=dict(gridcolor="#334155", linecolor="#475569"),
         yaxis=dict(gridcolor="#334155", linecolor="#475569"),
@@ -277,7 +399,11 @@ with st.sidebar:
 
     st.divider()
     st.markdown("### ⚡ Szybkie akcje")
-    if st.button("↩️ Cofnij ostatnią operację", use_container_width=True, disabled=len(st.session_state.backupy) == 0):
+    if st.button(
+        "↩️ Cofnij ostatnią operację",
+        use_container_width=True,
+        disabled=len(st.session_state.backupy) == 0
+    ):
         if cofnij_operacje():
             st.toast("Cofnięto ostatnią zmianę!", icon="↩️")
             st.rerun()
@@ -451,7 +577,7 @@ elif strona == "📦 Magazyn & Edycja":
 # =========================
 elif strona == "📥 Przyjęcie":
     st.markdown("Wybierz istniejący produkt z listy albo wpisz nazwę nowego, aby dodać go do magazynu.")
-    
+
     tryb = st.radio("Tryb przyjęcia", ["Istniejący produkt", "Nowy produkt"], horizontal=True)
 
     with st.form("formularz_przyjecia"):
@@ -552,7 +678,10 @@ elif strona == "📊 Analityka ABC":
             line=dict(color="#f59e0b", width=3), mode="lines+markers"
         ))
         fig.update_layout(
-            yaxis2=dict(title="Skumulowany %", overlaying="y", side="right", range=[0, 105], showgrid=False, color="#f59e0b"),
+            yaxis2=dict(
+                title="Skumulowany %", overlaying="y", side="right",
+                range=[0, 105], showgrid=False, color="#f59e0b"
+            ),
             legend=dict(orientation="h", y=1.12)
         )
         st.plotly_chart(styl_wykresu(fig), use_container_width=True)

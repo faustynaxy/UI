@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -8,37 +7,121 @@ from io import BytesIO
 
 from magazyn import generuj_towary, przyjecie, wydanie, suma_i_zerowe
 
+# =========================
+# KONFIGURACJA STRONY
+# =========================
 st.set_page_config(
-    page_title="WMS PRO",
+    page_title="WMS PRO • Enterprise",
     page_icon="📦",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
+# =========================
+# CSS - WYSOKI KONTRAST & MODERN UI
+# =========================
 st.markdown("""
 <style>
-.stApp {
-    background: #0e1117;
-    color: white;
-}
-[data-testid="stSidebar"] {
-    background: #151a23;
-}
-div[data-testid="stMetric"] {
-    background: #1b2635;
-    border: 1px solid #34465d;
-    padding: 15px;
-    border-radius: 12px;
-}
-h1, h2, h3 {
-    color: #58a6ff;
-}
+    /* Główne tło i typografia */
+    .stApp {
+        background: linear-gradient(135deg, #0b1120 0%, #0f172a 100%);
+        color: #f8fafc;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Sidebar */
+    [data-testid="stSidebar"] {
+        background-color: #0f172a;
+        border-right: 1px solid #1e293b;
+    }
+    [data-testid="stSidebar"] .stRadio label {
+        color: #e2e8f0 !important;
+        font-weight: 500;
+        padding: 4px 0;
+    }
+
+    /* Karty metryk (KPI) */
+    div[data-testid="stMetric"] {
+        background: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 14px;
+        padding: 18px 20px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    div[data-testid="stMetric"]:hover {
+        transform: translateY(-2px);
+        border-color: #38bdf8;
+    }
+    div[data-testid="stMetric"] label {
+        color: #94a3b8 !important;
+        font-size: 0.9rem !important;
+        font-weight: 600 !important;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+        color: #f8fafc !important;
+        font-size: 2rem !important;
+        font-weight: 700 !important;
+    }
+
+    /* Nagłówki */
+    h1 {
+        color: #f8fafc !important;
+        font-weight: 800 !important;
+        letter-spacing: -0.5px;
+    }
+    h2, h3 {
+        color: #38bdf8 !important;
+        font-weight: 700 !important;
+    }
+    p, span, label {
+        color: #e2e8f0;
+    }
+
+    /* Przyciski */
+    .stButton > button, .stDownloadButton > button {
+        background-color: #0284c7;
+        color: #ffffff !important;
+        border: 1px solid #38bdf8;
+        border-radius: 8px;
+        font-weight: 600;
+        padding: 0.5rem 1rem;
+        transition: all 0.2s ease;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        background-color: #0369a1;
+        border-color: #7dd3fc;
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+    }
+
+    /* Inputy i selecty */
+    .stTextInput input, .stNumberInput input, .stTextArea textarea, div[data-baseweb="select"] > div {
+        background-color: #1e293b !important;
+        color: #f8fafc !important;
+        border: 1px solid #475569 !important;
+        border-radius: 8px !important;
+    }
+
+    /* Kontenery z obramowaniem (karty) */
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: rgba(30, 41, 59, 0.5);
+        border: 1px solid #334155;
+        border-radius: 14px;
+        padding: 10px;
+    }
+
+    /* Divider */
+    hr {
+        border-color: #334155 !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
 # =========================
-# INICJALIZACJA
+# INICJALIZACJA STANU
 # =========================
-
 if "towary" not in st.session_state:
     st.session_state.towary = generuj_towary(seed=42)
 
@@ -52,9 +135,8 @@ if "prog" not in st.session_state:
     st.session_state.prog = 5
 
 # =========================
-# FUNKCJE
+# FUNKCJE POMOCNICZE
 # =========================
-
 def nazwa_kolumny(df):
     for c in ["nazwa", "towar", "produkt", "name", "Nazwa", "Towar"]:
         if c in df.columns:
@@ -62,21 +144,30 @@ def nazwa_kolumny(df):
     return next(c for c in df.columns if c != "liczba")
 
 
-def historia(typ, produkt, ilosc, przed, po):
+def zapisz_historie(typ, produkt, ilosc, przed, po, opis=""):
     st.session_state.historia.insert(0, {
         "Data": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "Operacja": typ,
         "Produkt": produkt,
-        "Ilość": ilosc,
+        "Zmiana": ilosc,
         "Stan przed": przed,
-        "Stan po": po
+        "Stan po": po,
+        "Notatka": opis or "-"
     })
 
 
-def backup():
+def zrob_backup():
     st.session_state.backupy.append(
         st.session_state.towary.copy(deep=True)
     )
+
+
+def cofnij_operacje():
+    if st.session_state.backupy:
+        st.session_state.towary = st.session_state.backupy.pop()
+        zapisz_historie("UNDO", "SYSTEM", 0, 0, 0, "Przywrócono poprzedni stan")
+        return True
+    return False
 
 
 def szukaj_produktu(df, nazwa, kol):
@@ -86,486 +177,524 @@ def szukaj_produktu(df, nazwa, kol):
     ]
 
 
-def excel(df):
+def dodaj_status(df_in, prog):
+    d = df_in.copy()
+    def _stat(x):
+        if x == 0:
+            return "🔴 BRAK"
+        elif x <= prog:
+            return "🟡 NISKI"
+        return "🟢 OK"
+    d["Status"] = d["liczba"].apply(_stat)
+    return d
+
+
+def analiza_abc(df_in):
+    d = df_in.copy().sort_values("liczba", ascending=False).reset_index(drop=True)
+    total = d["liczba"].sum()
+    if total == 0:
+        d["Udział %"] = 0.0
+        d["Skumulowany %"] = 0.0
+        d["Klasa ABC"] = "C"
+        return d
+    d["Udział %"] = (d["liczba"] / total) * 100
+    d["Skumulowany %"] = d["Udział %"].cumsum()
+    def _klasa(cum):
+        if cum <= 80:
+            return "A (Kluczowe)"
+        elif cum <= 95:
+            return "B (Średnie)"
+        return "C (Końcówka)"
+    d["Klasa ABC"] = d["Skumulowany %"].apply(_klasa)
+    return d
+
+
+def generuj_excel(df):
     bufor = BytesIO()
     with pd.ExcelWriter(bufor, engine="openpyxl") as writer:
         df.to_excel(writer, index=False, sheet_name="Magazyn")
         pd.DataFrame(st.session_state.historia).to_excel(
             writer, index=False, sheet_name="Historia"
         )
+        analiza_abc(df).to_excel(writer, index=False, sheet_name="Analiza ABC")
     return bufor.getvalue()
 
 
-# =========================
-# NAGŁÓWEK
-# =========================
+def styl_wykresu(fig):
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(15, 23, 42, 0.6)",
+        font=dict(color="#f8fafc", size=12),
+        xaxis=dict(gridcolor="#334155", linecolor="#475569"),
+        yaxis=dict(gridcolor="#334155", linecolor="#475569"),
+        margin=dict(t=40, l=20, r=20, b=20),
+    )
+    return fig
 
-st.title("📦 WMS PRO")
-st.caption("Zaawansowany system zarządzania magazynem")
-st.divider()
-
-# =========================
-# MENU
-# =========================
-
-strona = st.sidebar.radio(
-    "MENU GŁÓWNE",
-    [
-        "🏠 Dashboard",
-        "📦 Magazyn",
-        "📥 Przyjęcie",
-        "📤 Wydanie",
-        "📊 Analityka",
-        "📜 Historia",
-        "🚨 Alerty",
-        "⚙️ Administracja"
-    ]
-)
-
-st.session_state.prog = st.sidebar.slider(
-    "Próg alarmowy",
-    1, 100,
-    st.session_state.prog
-)
 
 # =========================
-# DANE
+# PRZYGOTOWANIE DANYCH
 # =========================
-
 df = st.session_state.towary.copy()
 kol = nazwa_kolumny(df)
 df["liczba"] = pd.to_numeric(df["liczba"], errors="raise").astype(int)
 
 if (df["liczba"] < 0).any():
-    st.error("Wykryto nieprawidłowy stan magazynowy.")
+    st.error("🚨 Wykryto ujemny stan magazynowy! Sprawdź dane.")
     st.stop()
 
 lacznie, zerowe = suma_i_zerowe(df)
+niskie_cnt = len(df[(df["liczba"] > 0) & (df["liczba"] <= st.session_state.prog)])
 
 # =========================
-# DASHBOARD
+# SIDEBAR (MENU)
 # =========================
-
-if strona == "🏠 Dashboard":
-
-    st.header("📊 Centrum dowodzenia")
-
-    c1, c2, c3, c4 = st.columns(4)
-
-    c1.metric("📦 Łączna liczba sztuk", lacznie)
-    c2.metric("🗂️ Liczba produktów", len(df))
-    c3.metric("🚨 Produkty wyczerpane", zerowe)
-    c4.metric("📈 Średni stan", round(df["liczba"].mean(), 2))
-
+with st.sidebar:
+    st.markdown("## 📦 WMS **PRO**")
+    st.caption("System Zarządzania Magazynem v2.5")
     st.divider()
 
-    lewa, prawa = st.columns(2)
+    strona = st.radio(
+        "NAWIGACJA",
+        [
+            "🏠 Dashboard",
+            "📦 Magazyn & Edycja",
+            "📥 Przyjęcie",
+            "📤 Wydanie",
+            "📊 Analityka ABC",
+            "🚨 Alerty & Restock",
+            "📜 Historia",
+            "⚙️ Administracja"
+        ]
+    )
+
+    st.divider()
+    st.session_state.prog = st.slider(
+        "⚠️ Próg alarmowy (szt.)",
+        min_value=1, max_value=100,
+        value=st.session_state.prog
+    )
+
+    st.divider()
+    st.markdown("### ⚡ Szybkie akcje")
+    if st.button("↩️ Cofnij ostatnią operację", use_container_width=True, disabled=len(st.session_state.backupy) == 0):
+        if cofnij_operacje():
+            st.toast("Cofnięto ostatnią zmianę!", icon="↩️")
+            st.rerun()
+
+    st.caption(f"Dostępne punkty przywracania: **{len(st.session_state.backupy)}**")
+
+
+# =========================
+# NAGŁÓWEK GŁÓWNY
+# =========================
+col_h1, col_h2 = st.columns([3, 1])
+with col_h1:
+    st.title(strona)
+with col_h2:
+    if zerowe > 0:
+        st.error(f"Braki w magazynie: **{zerowe}** poz.")
+    elif niskie_cnt > 0:
+        st.warning(f"Niskie stany: **{niskie_cnt}** poz.")
+    else:
+        st.success("Wszystkie stany optymalne")
+
+st.divider()
+
+# =========================
+# 1. DASHBOARD
+# =========================
+if strona == "🏠 Dashboard":
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("📦 Łączna liczba sztuk", f"{lacznie:,}".replace(",", " "))
+    c2.metric("🗂️ Liczba indeksów (SKU)", len(df))
+    c3.metric("🚨 Brak / Niski stan", f"{zerowe} / {niskie_cnt}")
+    c4.metric("📈 Średni stan na SKU", round(df["liczba"].mean(), 1) if len(df) else 0)
+
+    st.write("")
+    lewa, prawa = st.columns([3, 2])
 
     with lewa:
-        st.subheader("TOP 15 produktów")
-        top = df.nlargest(min(15, len(df)), "liczba")
-        fig = px.bar(
-            top,
-            x=kol,
-            y="liczba",
-            color="liczba",
-            color_continuous_scale="Blues",
-            template="plotly_dark"
-        )
-        st.plotly_chart(fig, use_container_width=True)
+        with st.container(border=True):
+            st.subheader("TOP 12 produktów wg stanu")
+            top = df.nlargest(min(12, len(df)), "liczba")
+            fig = px.bar(
+                top, x=kol, y="liczba",
+                color="liczba",
+                color_continuous_scale=["#0284c7", "#38bdf8", "#7dd3fc"],
+                text="liczba"
+            )
+            fig.update_traces(textposition="outside", textfont_color="#f8fafc")
+            fig.update_coloraxes(showscale=False)
+            st.plotly_chart(styl_wykresu(fig), use_container_width=True)
 
     with prawa:
-        st.subheader("Struktura magazynu")
-        normalne = len(df[df["liczba"] > st.session_state.prog])
-        niskie = len(df[
-            (df["liczba"] > 0) &
-            (df["liczba"] <= st.session_state.prog)
-        ])
-        puste = len(df[df["liczba"] == 0])
-
-        fig = go.Figure(data=[go.Pie(
-            labels=["Stan prawidłowy", "Niski stan", "Brak towaru"],
-            values=[normalne, niskie, puste],
-            hole=0.55
-        )])
-        fig.update_layout(template="plotly_dark")
-        st.plotly_chart(fig, use_container_width=True)
-
-    st.subheader("Ostatnie operacje")
-
-    if st.session_state.historia:
-        st.dataframe(
-            pd.DataFrame(st.session_state.historia[:10]),
-            use_container_width=True,
-            hide_index=True
-        )
-    else:
-        st.info("Brak wykonanych operacji.")
-
-# =========================
-# MAGAZYN
-# =========================
-
-elif strona == "📦 Magazyn":
-
-    st.header("📦 Magazyn")
-
-    szukaj = st.text_input("🔍 Wyszukaj produkt")
-
-    filtr = st.selectbox(
-        "Filtr",
-        ["Wszystkie", "Dostępne", "Niski stan", "Puste"]
-    )
-
-    tabela = df.copy()
-
-    if szukaj:
-        tabela = tabela[
-            tabela[kol].astype(str).str.contains(
-                szukaj, case=False, na=False
+        with st.container(border=True):
+            st.subheader("Zdrowie magazynu")
+            normalne = len(df[df["liczba"] > st.session_state.prog])
+            fig = go.Figure(data=[go.Pie(
+                labels=["Stan prawidłowy", "Niski stan", "Brak towaru"],
+                values=[normalne, niskie_cnt, zerowe],
+                hole=0.62,
+                marker_colors=["#10b981", "#f59e0b", "#f43f5e"],
+                textinfo="value+percent",
+                textfont=dict(size=13, color="#f8fafc")
+            )])
+            fig.update_layout(
+                legend=dict(orientation="h", yanchor="bottom", y=-0.15, xanchor="center", x=0.5)
             )
-        ]
+            st.plotly_chart(styl_wykresu(fig), use_container_width=True)
 
-    if filtr == "Dostępne":
-        tabela = tabela[tabela["liczba"] > st.session_state.prog]
-
-    elif filtr == "Niski stan":
-        tabela = tabela[
-            (tabela["liczba"] > 0) &
-            (tabela["liczba"] <= st.session_state.prog)
-        ]
-
-    elif filtr == "Puste":
-        tabela = tabela[tabela["liczba"] == 0]
-
-    sort = st.selectbox(
-        "Sortowanie",
-        ["Nazwa A-Z", "Nazwa Z-A", "Ilość rosnąco", "Ilość malejąco"]
-    )
-
-    if sort == "Nazwa A-Z":
-        tabela = tabela.sort_values(kol)
-    elif sort == "Nazwa Z-A":
-        tabela = tabela.sort_values(kol, ascending=False)
-    elif sort == "Ilość rosnąco":
-        tabela = tabela.sort_values("liczba")
-    else:
-        tabela = tabela.sort_values("liczba", ascending=False)
-
-    st.dataframe(
-        tabela,
-        use_container_width=True,
-        hide_index=True
-    )
-
-    st.download_button(
-        "⬇️ Pobierz CSV",
-        tabela.to_csv(index=False).encode("utf-8-sig"),
-        "magazyn.csv",
-        "text/csv"
-    )
-
-    st.download_button(
-        "⬇️ Pobierz Excel",
-        excel(tabela),
-        "magazyn.xlsx",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    )
-
-# =========================
-# PRZYJĘCIE
-# =========================
-
-elif strona == "📥 Przyjęcie":
-
-    st.header("📥 Przyjęcie towaru")
-
-    with st.form("formularz_przyjecia"):
-
-        produkt = st.text_input("Nazwa produktu")
-        ilosc = st.number_input("Ilość", min_value=1, value=1)
-        opis = st.text_area("Opis operacji")
-
-        zatwierdz = st.form_submit_button("ZAKSIĘGUJ PRZYJĘCIE")
-
-    if zatwierdz:
-
-        if not produkt.strip():
-            st.error("Wpisz nazwę produktu.")
+    with st.container(border=True):
+        st.subheader("🕒 Ostatnie operacje")
+        if st.session_state.historia:
+            st.dataframe(
+                pd.DataFrame(st.session_state.historia[:8]),
+                use_container_width=True,
+                hide_index=True
+            )
         else:
-            try:
-                przed_df = szukaj_produktu(
-                    st.session_state.towary, produkt, kol
-                )
-
-                przed = (
-                    int(przed_df.iloc[0]["liczba"])
-                    if not przed_df.empty else 0
-                )
-
-                backup()
-
-                nowe = przyjecie(
-                    st.session_state.towary,
-                    produkt.strip(),
-                    int(ilosc)
-                )
-
-                st.session_state.towary = nowe
-
-                po_df = szukaj_produktu(nowe, produkt, kol)
-                po = int(po_df.iloc[0]["liczba"])
-
-                historia("PRZYJĘCIE", produkt, int(ilosc), przed, po)
-
-                st.success(f"Przyjęto {ilosc} sztuk produktu {produkt}!")
-                st.balloons()
-                st.metric("Aktualny stan", po, delta=f"+{ilosc}")
-
-            except ValueError as blad:
-                st.error(str(blad))
+            st.info("Brak wykonanych operacji w tej sesji. Przejdź do Przyjęcia lub Wydania.")
 
 # =========================
-# WYDANIE
+# 2. MAGAZYN & EDYCJA
 # =========================
+elif strona == "📦 Magazyn & Edycja":
+    tab_view, tab_edit = st.tabs(["🔎 Przegląd i Filtry", "✏️ Szybka Inwentaryzacja (Edycja na żywo)"])
 
-elif strona == "📤 Wydanie":
+    with tab_view:
+        f1, f2, f3 = st.columns([2, 1, 1])
+        szukaj = f1.text_input("🔍 Wyszukaj produkt", placeholder="Wpisz nazwę...")
+        filtr = f2.selectbox("Status", ["Wszystkie", "Dostępne (OK)", "Niski stan", "Brak towaru"])
+        sort = f3.selectbox("Sortowanie", ["Ilość malejąco", "Ilość rosnąco", "Nazwa A-Z", "Nazwa Z-A"])
 
-    st.header("📤 Wydanie towaru")
+        tabela = dodaj_status(df, st.session_state.prog)
 
-    with st.form("formularz_wydania"):
+        if szukaj:
+            tabela = tabela[tabela[kol].astype(str).str.contains(szukaj, case=False, na=False)]
+        if filtr == "Dostępne (OK)":
+            tabela = tabela[tabela["liczba"] > st.session_state.prog]
+        elif filtr == "Niski stan":
+            tabela = tabela[(tabela["liczba"] > 0) & (tabela["liczba"] <= st.session_state.prog)]
+        elif filtr == "Brak towaru":
+            tabela = tabela[tabela["liczba"] == 0]
 
-        produkt = st.text_input("Nazwa produktu")
-        ilosc = st.number_input("Ilość", min_value=1, value=1)
-
-        zatwierdz = st.form_submit_button("ZAKSIĘGUJ WYDANIE")
-
-    if zatwierdz:
-
-        if not produkt.strip():
-            st.error("Wpisz nazwę produktu.")
+        if sort == "Nazwa A-Z":
+            tabela = tabela.sort_values(kol)
+        elif sort == "Nazwa Z-A":
+            tabela = tabela.sort_values(kol, ascending=False)
+        elif sort == "Ilość rosnąco":
+            tabela = tabela.sort_values("liczba")
         else:
-            try:
-                przed_df = szukaj_produktu(
-                    st.session_state.towary, produkt, kol
-                )
+            tabela = tabela.sort_values("liczba", ascending=False)
 
-                if przed_df.empty:
-                    raise ValueError("Produkt nie istnieje.")
-
-                przed = int(przed_df.iloc[0]["liczba"])
-
-                backup()
-
-                nowe = wydanie(
-                    st.session_state.towary,
-                    produkt.strip(),
-                    int(ilosc)
-                )
-
-                st.session_state.towary = nowe
-
-                po_df = szukaj_produktu(nowe, produkt, kol)
-                po = int(po_df.iloc[0]["liczba"])
-
-                historia("WYDANIE", produkt, int(ilosc), przed, po)
-
-                st.success(f"Wydano {ilosc} sztuk produktu {produkt}!")
-                st.metric("Pozostały stan", po, delta=f"-{ilosc}")
-
-                if po <= st.session_state.prog:
-                    st.warning("Niski stan magazynowy!")
-
-            except ValueError as blad:
-                st.error(str(blad))
-
-# =========================
-# ANALITYKA
-# =========================
-
-elif strona == "📊 Analityka":
-
-    st.header("📊 Analityka magazynowa")
-
-    c1, c2, c3 = st.columns(3)
-
-    c1.metric("Największy stan", int(df["liczba"].max()) if len(df) else 0)
-    c2.metric("Najmniejszy stan", int(df["liczba"].min()) if len(df) else 0)
-    c3.metric("Średnia", round(df["liczba"].mean(), 2) if len(df) else 0)
-
-    st.subheader("Histogram stanów")
-
-    fig = px.histogram(
-        df,
-        x="liczba",
-        nbins=20,
-        template="plotly_dark",
-        color_discrete_sequence=["#58a6ff"]
-    )
-
-    st.plotly_chart(fig, use_container_width=True)
-
-    st.subheader("Największe zapasy")
-
-    top = df.nlargest(min(10, len(df)), "liczba")
-
-    fig = px.bar(
-        top,
-        x="liczba",
-        y=kol,
-        orientation="h",
-        template="plotly_dark",
-        color="liczba"
-    )
-
-    st.plotly_chart(fig, use_container_width=True)
-
-# =========================
-# HISTORIA
-# =========================
-
-elif strona == "📜 Historia":
-
-    st.header("📜 Historia operacji")
-
-    if st.session_state.historia:
-
-        h = pd.DataFrame(st.session_state.historia)
-
-        rodzaj = st.selectbox(
-            "Rodzaj operacji",
-            ["Wszystkie", "PRZYJĘCIE", "WYDANIE"]
-        )
-
-        if rodzaj != "Wszystkie":
-            h = h[h["Operacja"] == rodzaj]
+        max_val = int(df["liczba"].max()) if len(df) and df["liczba"].max() > 0 else 100
 
         st.dataframe(
-            h,
+            tabela,
             use_container_width=True,
-            hide_index=True
+            hide_index=True,
+            column_config={
+                "liczba": st.column_config.ProgressColumn(
+                    "Stan magazynowy",
+                    format="%d szt.",
+                    min_value=0,
+                    max_value=max_val,
+                ),
+                "Status": st.column_config.TextColumn("Status"),
+            }
         )
 
-        st.download_button(
-            "Pobierz historię",
-            h.to_csv(index=False).encode("utf-8-sig"),
-            "historia.csv",
-            "text/csv"
+        d1, d2 = st.columns(2)
+        d1.download_button(
+            "⬇️ Eksportuj do CSV",
+            tabela.to_csv(index=False).encode("utf-8-sig"),
+            "magazyn.csv", "text/csv", use_container_width=True
+        )
+        d2.download_button(
+            "⬇️ Eksportuj Pełny Raport Excel (.xlsx)",
+            generuj_excel(df),
+            "wms_raport.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True
         )
 
-    else:
-        st.info("Historia jest pusta.")
-
-# =========================
-# ALERTY
-# =========================
-
-elif strona == "🚨 Alerty":
-
-    st.header("🚨 Alerty magazynowe")
-
-    alerty = df[
-        df["liczba"] <= st.session_state.prog
-    ]
-
-    st.metric("Liczba alertów", len(alerty))
-
-    if alerty.empty:
-        st.success("Wszystkie produkty mają odpowiedni stan.")
-    else:
-        st.warning("Wykryto produkty wymagające uzupełnienia.")
-        st.dataframe(
-            alerty,
+    with tab_edit:
+        st.info("Zmień wartości w kolumnie **liczba** bezpośrednio w tabeli i kliknij **Zapisz korekty**.")
+        edytowana = st.data_editor(
+            df.sort_values(kol).reset_index(drop=True),
             use_container_width=True,
-            hide_index=True
+            hide_index=True,
+            disabled=[kol],
+            column_config={
+                "liczba": st.column_config.NumberColumn("Nowy stan", min_value=0, step=1, required=True)
+            }
         )
-
-# =========================
-# ADMINISTRACJA
-# =========================
-
-elif strona == "⚙️ Administracja":
-
-    st.header("⚙️ Administracja")
-
-    c1, c2, c3 = st.columns(3)
-
-    c1.metric("Produkty", len(df))
-    c2.metric("Operacje", len(st.session_state.historia))
-    c3.metric("Backupy", len(st.session_state.backupy))
-
-    st.subheader("Kopie zapasowe")
-
-    if st.button("Utwórz backup"):
-        backup()
-        st.success("Utworzono kopię zapasową.")
-
-    for i, dane in enumerate(st.session_state.backupy):
-
-        st.download_button(
-            f"Pobierz backup {i + 1}",
-            dane.to_csv(index=False).encode("utf-8-sig"),
-            f"backup_{i + 1}.csv",
-            "text/csv",
-            key=f"backup_{i}"
-        )
-
-    st.divider()
-
-    st.subheader("Import CSV")
-
-    plik = st.file_uploader("Wybierz plik CSV", type=["csv"])
-
-    if plik is not None:
-
-        try:
-            import_df = pd.read_csv(plik)
-
-            st.dataframe(import_df, use_container_width=True)
-
-            if st.button("ZASTĄP MAGAZYN"):
-
-                import_kol = nazwa_kolumny(import_df)
-
-                import_df["liczba"] = pd.to_numeric(
-                    import_df["liczba"],
-                    errors="raise"
-                )
-
-                if (
-                    import_df["liczba"].isna().any()
-                    or (import_df["liczba"] < 0).any()
-                    or (import_df["liczba"] % 1 != 0).any()
-                    or import_df[import_kol].isna().any()
-                    or import_df[import_kol].astype(str).str.strip().eq("").any()
-                    or import_df[import_kol].duplicated().any()
-                ):
-                    raise ValueError("Nieprawidłowe dane CSV.")
-
-                backup()
-                st.session_state.towary = import_df.copy()
-                st.success("Magazyn został zaimportowany.")
+        if st.button("💾 Zapisz korekty inwentaryzacyjne", type="primary"):
+            stare = df.sort_values(kol).reset_index(drop=True)
+            roznice = edytowana[edytowana["liczba"] != stare["liczba"]]
+            if roznice.empty:
+                st.warning("Nie wykryto żadnych zmian.")
+            else:
+                zrob_backup()
+                for idx, row in roznice.iterrows():
+                    nazwa_p = row[kol]
+                    przed = int(stare.loc[idx, "liczba"])
+                    po = int(row["liczba"])
+                    zapisz_historie("KOREKTA", nazwa_p, po - przed, przed, po, "Inwentaryzacja ręczna")
+                st.session_state.towary = edytowana.copy()
+                st.success(f"Zaktualizowano {len(roznice)} pozycji!")
                 st.rerun()
 
-        except Exception as blad:
-            st.error(f"Błąd importu: {blad}")
+# =========================
+# 3. PRZYJĘCIE
+# =========================
+elif strona == "📥 Przyjęcie":
+    st.markdown("Wybierz istniejący produkt z listy albo wpisz nazwę nowego, aby dodać go do magazynu.")
+    
+    tryb = st.radio("Tryb przyjęcia", ["Istniejący produkt", "Nowy produkt"], horizontal=True)
 
-    st.divider()
+    with st.form("formularz_przyjecia"):
+        if tryb == "Istniejący produkt":
+            lista_prod = sorted(df[kol].astype(str).tolist())
+            produkt = st.selectbox("Wybierz produkt", lista_prod)
+        else:
+            produkt = st.text_input("Nazwa nowego produktu", placeholder="np. Paleta Euro")
 
-    if st.button("Wyczyść historię"):
-        st.session_state.historia = []
-        st.success("Historia wyczyszczona.")
+        c1, c2 = st.columns(2)
+        ilosc = c1.number_input("Ilość do przyjęcia", min_value=1, value=10, step=1)
+        opis = c2.text_input("Nr dokumentu / Notatka", placeholder="np. PZ/2026/04/01")
+
+        zatwierdz = st.form_submit_button("✅ ZAKSIĘGUJ PRZYJĘCIE", use_container_width=True)
+
+    if zatwierdz:
+        if not produkt or not produkt.strip():
+            st.error("Podaj nazwę produktu.")
+        else:
+            try:
+                przed_df = szukaj_produktu(st.session_state.towary, produkt, kol)
+                przed = int(przed_df.iloc[0]["liczba"]) if not przed_df.empty else 0
+
+                zrob_backup()
+                nowe = przyjecie(st.session_state.towary, produkt.strip(), int(ilosc))
+                st.session_state.towary = nowe
+
+                po_df = szukaj_produktu(nowe, produkt, kol)
+                po = int(po_df.iloc[0]["liczba"])
+
+                zapisz_historie("PRZYJĘCIE", produkt.strip(), int(ilosc), przed, po, opis)
+                st.success(f"Przyjęto **+{ilosc} szt.** produktu **{produkt.strip()}**!")
+                st.metric("Aktualny stan", f"{po} szt.", delta=f"+{ilosc}")
+            except ValueError as blad:
+                st.error(str(blad))
+
+# =========================
+# 4. WYDANIE
+# =========================
+elif strona == "📤 Wydanie":
+    lista_dostepnych = sorted(df[df["liczba"] > 0][kol].astype(str).tolist())
+
+    if not lista_dostepnych:
+        st.error("Magazyn jest całkowicie pusty – nie ma czego wydać.")
+    else:
+        with st.form("formularz_wydania"):
+            produkt = st.selectbox("Wybierz produkt do wydania", lista_dostepnych)
+            c1, c2 = st.columns(2)
+            ilosc = c1.number_input("Ilość do wydania", min_value=1, value=1, step=1)
+            opis = c2.text_input("Nr dokumentu / Odbiorca", placeholder="np. WZ/2026/04/12")
+
+            zatwierdz = st.form_submit_button("🚚 ZAKSIĘGUJ WYDANIE", use_container_width=True)
+
+        if zatwierdz:
+            try:
+                przed_df = szukaj_produktu(st.session_state.towary, produkt, kol)
+                przed = int(przed_df.iloc[0]["liczba"])
+
+                zrob_backup()
+                nowe = wydanie(st.session_state.towary, produkt.strip(), int(ilosc))
+                st.session_state.towary = nowe
+
+                po_df = szukaj_produktu(nowe, produkt, kol)
+                po = int(po_df.iloc[0]["liczba"])
+
+                zapisz_historie("WYDANIE", produkt.strip(), -int(ilosc), przed, po, opis)
+                st.success(f"Wydano **{ilosc} szt.** produktu **{produkt.strip()}**!")
+                st.metric("Pozostały stan", f"{po} szt.", delta=f"-{ilosc}")
+
+                if po == 0:
+                    st.error("🚨 Produkt został całkowicie wyczerpany!")
+                elif po <= st.session_state.prog:
+                    st.warning("⚠️ Uwaga: produkt spadł poniżej progu alarmowego!")
+            except ValueError as blad:
+                st.error(str(blad))
+
+# =========================
+# 5. ANALITYKA ABC (PARETO)
+# =========================
+elif strona == "📊 Analityka ABC":
+    df_abc = analiza_abc(df)
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Klasa A (80% zapasu)", f"{len(df_abc[df_abc['Klasa ABC'].str.startswith('A')])} SKU")
+    c2.metric("Klasa B (15% zapasu)", f"{len(df_abc[df_abc['Klasa ABC'].str.startswith('B')])} SKU")
+    c3.metric("Klasa C (5% zapasu)", f"{len(df_abc[df_abc['Klasa ABC'].str.startswith('C')])} SKU")
+
+    with st.container(border=True):
+        st.subheader("Wykres Pareto (Analiza ABC)")
+        fig = go.Figure()
+        fig.add_trace(go.Bar(
+            x=df_abc[kol], y=df_abc["liczba"],
+            name="Ilość (szt.)", marker_color="#38bdf8"
+        ))
+        fig.add_trace(go.Scatter(
+            x=df_abc[kol], y=df_abc["Skumulowany %"],
+            name="Udział skumulowany %", yaxis="y2",
+            line=dict(color="#f59e0b", width=3), mode="lines+markers"
+        ))
+        fig.update_layout(
+            yaxis2=dict(title="Skumulowany %", overlaying="y", side="right", range=[0, 105], showgrid=False, color="#f59e0b"),
+            legend=dict(orientation="h", y=1.12)
+        )
+        st.plotly_chart(styl_wykresu(fig), use_container_width=True)
+
+    col_l, col_p = st.columns(2)
+    with col_l:
+        with st.container(border=True):
+            st.subheader("Mapa ciepła magazynu (Treemap)")
+            fig_tree = px.treemap(
+                df_abc[df_abc["liczba"] > 0],
+                path=["Klasa ABC", kol],
+                values="liczba",
+                color="liczba",
+                color_continuous_scale="Tealgrn"
+            )
+            st.plotly_chart(styl_wykresu(fig_tree), use_container_width=True)
+
+    with col_p:
+        with st.container(border=True):
+            st.subheader("Rozkład ilościowy (Histogram)")
+            fig_hist = px.histogram(df, x="liczba", nbins=15, color_discrete_sequence=["#10b981"])
+            st.plotly_chart(styl_wykresu(fig_hist), use_container_width=True)
+
+# =========================
+# 6. ALERTY & RESTOCK
+# =========================
+elif strona == "🚨 Alerty & Restock":
+    cel = st.session_state.prog * 2
+    alerty = df[df["liczba"] <= st.session_state.prog].copy()
+
+    if alerty.empty:
+        st.success("🎉 Świetna robota! Wszystkie produkty są powyżej progu alarmowego.")
+    else:
+        alerty["Docelowy stan"] = cel
+        alerty["Do zamówienia"] = (cel - alerty["liczba"]).clip(lower=1)
+        alerty = alerty.sort_values("liczba")
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Pozycje alarmowe", len(alerty))
+        c2.metric("Sugerowany cel uzupełnienia", f"{cel} szt.")
+        c3.metric("Łącznie do zamówienia", f"{alerty['Do zamówienia'].sum()} szt.")
+
+        st.dataframe(dodaj_status(alerty, st.session_state.prog), use_container_width=True, hide_index=True)
+
+        b1, b2 = st.columns(2)
+        b1.download_button(
+            "📄 Pobierz listę zakupową (CSV)",
+            alerty.to_csv(index=False).encode("utf-8-sig"),
+            "zamowienie_dostawca.csv", "text/csv", use_container_width=True
+        )
+        if b2.button("⚡ AUTO-RESTOCK (Uzupełnij wszystko w systemie)", use_container_width=True):
+            zrob_backup()
+            nowe_df = st.session_state.towary.copy()
+            for _, row in alerty.iterrows():
+                nazwa_p = row[kol]
+                brakuje = int(row["Do zamówienia"])
+                przed = int(row["liczba"])
+                nowe_df = przyjecie(nowe_df, nazwa_p, brakuje)
+                zapisz_historie("AUTO-RESTOCK", nazwa_p, brakuje, przed, przed + brakuje, "Uzupełnienie do celu")
+            st.session_state.towary = nowe_df
+            st.success("Uzupełniono wszystkie brakujące stany!")
+            st.rerun()
+
+# =========================
+# 7. HISTORIA
+# =========================
+elif strona == "📜 Historia":
+    if st.session_state.historia:
+        h = pd.DataFrame(st.session_state.historia)
+        rodzaje = ["Wszystkie"] + sorted(h["Operacja"].unique().tolist())
+        wybor = st.selectbox("Filtruj po typie operacji", rodzaje)
+        if wybor != "Wszystkie":
+            h = h[h["Operacja"] == wybor]
+
+        st.dataframe(h, use_container_width=True, hide_index=True)
+        st.download_button(
+            "⬇️ Pobierz log historii (CSV)",
+            h.to_csv(index=False).encode("utf-8-sig"),
+            "historia_wms.csv", "text/csv"
+        )
+    else:
+        st.info("Historia operacji jest pusta.")
+
+# =========================
+# 8. ADMINISTRACJA
+# =========================
+elif strona == "⚙️ Administracja":
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Produkty w bazie", len(df))
+    c2.metric("Zapisane logi", len(st.session_state.historia))
+    c3.metric("Backupy w RAM", len(st.session_state.backupy))
+
+    col_a, col_b = st.columns(2)
+    with col_a:
+        with st.container(border=True):
+            st.subheader("💾 Kopie zapasowe")
+            if st.button("Utwórz ręczny backup", use_container_width=True):
+                zrob_backup()
+                st.success("Utworzono punkt przywracania.")
+            if st.session_state.backupy:
+                ostatni = st.session_state.backupy[-1]
+                st.download_button(
+                    "⬇️ Pobierz najnowszy backup (CSV)",
+                    ostatni.to_csv(index=False).encode("utf-8-sig"),
+                    "backup_wms.csv", "text/csv", use_container_width=True
+                )
+            if st.button("🗑️ Wyczyść historię operacji", use_container_width=True):
+                st.session_state.historia = []
+                st.success("Wyczyszczono historię.")
+
+    with col_b:
+        with st.container(border=True):
+            st.subheader("📤 Import z pliku CSV")
+            plik = st.file_uploader("Wgraj plik CSV", type=["csv"])
+            if plik is not None:
+                try:
+                    import_df = pd.read_csv(plik)
+                    st.dataframe(import_df.head(5), use_container_width=True)
+                    if st.button("ZASTĄP CAŁY MAGAZYN", type="primary", use_container_width=True):
+                        import_kol = nazwa_kolumny(import_df)
+                        import_df["liczba"] = pd.to_numeric(import_df["liczba"], errors="raise")
+                        if (
+                            import_df["liczba"].isna().any()
+                            or (import_df["liczba"] < 0).any()
+                            or (import_df["liczba"] % 1 != 0).any()
+                            or import_df[import_kol].isna().any()
+                            or import_df[import_kol].duplicated().any()
+                        ):
+                            raise ValueError("Plik CSV zawiera błędy lub duplikaty.")
+                        zrob_backup()
+                        st.session_state.towary = import_df.copy()
+                        st.success("Magazyn zaktualizowany z CSV!")
+                        st.rerun()
+                except Exception as blad:
+                    st.error(f"Błąd importu: {blad}")
 
 # =========================
 # STOPKA
 # =========================
-
 st.divider()
-
 st.markdown("""
-<div style="text-align:center; padding:20px; color:#77869b;">
-    📦 <b>WMS PRO</b><br>
-    Warehouse Management System<br>
-    Python + Streamlit + Pandas + Plotly
+<div style="text-align:center; padding:12px; color:#64748b; font-size:0.85rem;">
+    📦 <b style="color:#38bdf8;">WMS PRO ENTERPRISE</b> • Modern UI & Analytics • Python + Streamlit + Plotly
 </div>
 """, unsafe_allow_html=True)
